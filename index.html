@@ -34,11 +34,77 @@
 </head>
 <body>
 
-    <div id="countdown">00:00:00:00</div>
+    <div id="countdown">█:█:█:█</div>
 
     <script>
+        // Target date: November 19, 2026, 22:00 Sudan time (+02:00)
         const targetDate = new Date("2026-11-19T22:00:00+02:00").getTime();
 
+        // Ticking sound
+        const tickSound = new Audio("https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3");
+
+        // Fonts to randomly switch every 30 minutes
+        const fonts = [
+            "'Courier New', Courier, monospace",
+            "'Arial', sans-serif",
+            "'Times New Roman', Times, serif",
+            "'Georgia', serif"
+        ];
+
+        function changeFont() {
+            const randomFont = fonts[Math.floor(Math.random() * fonts.length)];
+            document.getElementById("countdown").style.fontFamily = randomFont;
+        }
+
+        setInterval(changeFont, 30 * 60 * 1000);
+
+        // Animation for revealing digits
+        let animationComplete = false;
+        let digitRevealed = {};
+
+        const now = new Date().getTime();
+        const distance = targetDate - now;
+        const initialDays = Math.floor(distance / (1000 * 60 * 60 * 24));
+        const initialHours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const initialMinutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        const initialSeconds = Math.floor((distance % (1000 * 60)) / 1000);
+        
+        const initialValues = [initialDays, initialHours, initialMinutes, initialSeconds];
+        const initialDisplay = initialValues
+            .map(val => '█'.repeat(val.toString().length))
+            .join(':');
+        
+        document.getElementById("countdown").innerHTML = initialDisplay;
+
+        function revealRandomly() {
+            // Gather all digits from each time group
+            const allDigits = [];
+            initialValues.forEach((val, groupIndex) => {
+                const digits = val.toString().split('');
+                digits.forEach((digit, digitIndex) => {
+                    allDigits.push({ groupIndex, digitIndex, digit });
+                });
+            });
+
+            // Shuffle digits and reveal them randomly over 2 seconds
+            const shuffled = allDigits.sort(() => Math.random() - 0.5);
+            const totalDigits = shuffled.length;
+            const revealDelay = 2000 / totalDigits;
+
+            shuffled.forEach((item, index) => {
+                setTimeout(() => {
+                    const key = `${item.groupIndex}-${item.digitIndex}`;
+                    digitRevealed[key] = true;
+                    if (index === totalDigits - 1) {
+                        animationComplete = true;
+                    }
+                }, index * revealDelay);
+            });
+        }
+
+        revealRandomly();
+
+        // Main timer loop
         const timer = setInterval(function() {
             const now = new Date().getTime();
             const distance = targetDate - now;
@@ -48,7 +114,20 @@
             const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
             const seconds = Math.floor((distance % (1000 * 60)) / 1000);
 
-            document.getElementById("countdown").innerHTML = `${days}:${hours}:${minutes}:${seconds}`;
+            const values = [days, hours, minutes, seconds];
+            const display = values.map((val, groupIndex) => {
+                const digits = val.toString().split('');
+                return digits.map((digit, digitIndex) => {
+                    const key = `${groupIndex}-${digitIndex}`;
+                    return digitRevealed[key] ? digit : '█';
+                }).join('');
+            }).join(':');
+
+            document.getElementById("countdown").innerHTML = display;
+
+            if (animationComplete) {
+                tickSound.play();
+            }
 
             if (distance < 0) {
                 clearInterval(timer);
